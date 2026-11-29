@@ -1,5 +1,8 @@
 #include <stdint.h>
-#include "stm32f10x.h"
+#include <libopencm3/stm32/rcc.h>
+#include <libopencm3/stm32/gpio.h>
+#include <libopencm3/stm32/timer.h>
+#include <libopencm3/cm3/nvic.h>
 #include "spi1.h"
 
 #define FONT_WIDTH 5
@@ -20,40 +23,34 @@ const uint8_t font[10][FONT_WIDTH] = {
 uint8_t digit = 0;
 
 void display_cmd(uint8_t cmd) {
-    GPIOA->ODR &= ~GPIO_ODR_ODR4;
-    GPIOA->ODR &= ~GPIO_ODR_ODR1;
+    gpio_clear(GPIOA, GPIO4);
+    gpio_clear(GPIOA, GPIO1);
 
     SPI1_Write(cmd);
 
-    while (!(SPI1->SR & SPI_SR_TXE));
-    while (SPI1->SR & SPI_SR_BSY);
-
-    GPIOA->ODR |= GPIO_ODR_ODR4;
+    gpio_set(GPIOA, GPIO4);
 }
 
 void display_data(uint8_t data) {
-    GPIOA->ODR &= ~GPIO_ODR_ODR4;
-    GPIOA->ODR |= GPIO_ODR_ODR1;
+    gpio_clear(GPIOA, GPIO4);
+    gpio_set(GPIOA, GPIO1);
 
     SPI1_Write(data);
 
-    while (!(SPI1->SR & SPI_SR_TXE));
-    while (SPI1->SR & SPI_SR_BSY);
-
-    GPIOA->ODR |= GPIO_ODR_ODR4;
+    gpio_set(GPIOA, GPIO4);
 }
 
 void display_init(void) {
-    GPIOA->ODR &= ~GPIO_ODR_ODR2;
+    gpio_clear(GPIOA, GPIO2);
 
     for (volatile uint32_t i = 0; i < 100000; i++) {
-        __NOP();
+        __asm volatile ("nop");
     }
 
-    GPIOA->ODR |= GPIO_ODR_ODR2;
+    gpio_set(GPIOA, GPIO2);
 
     for (volatile uint32_t i = 0; i < 100000; i++) {
-        __NOP();
+        __asm volatile ("nop");
     }
 
     display_cmd(0xAE);
@@ -125,28 +122,32 @@ void display_digit(uint8_t digit) {
 }
 
 void TIM1_Init(void) {
-    RCC->APB2ENR |= RCC_APB2ENR_TIM1EN;
+    rcc_periph_clock_enable(RCC_TIM1);
+    rcc_periph_reset_pulse(RST_TIM1);
 
-    RCC->APB2RSTR |= RCC_APB2RSTR_TIM1RST;
-    RCC->APB2RSTR &= ~RCC_APB2RSTR_TIM1RST;
+    timer_set_mode(TIM1,
+                   TIM_CR1_CKD_CK_INT,
+                   TIM_CR1_CMS_EDGE,
+                   TIM_CR1_DIR_UP);
 
-    TIM1->PSC = 7200 - 1;
-    TIM1->ARR = 10000 - 1;
+    timer_set_prescaler(TIM1, 7200 - 1);
+    timer_disable_preload(TIM1);
+    timer_set_period(TIM1, 10000 - 1);
 
-    TIM1->EGR = TIM_EGR_UG;
-    TIM1->SR = 0;
+    timer_generate_event(TIM1, TIM_EGR_UG);
+    timer_clear_flag(TIM1, TIM_SR_UIF);
 
-    TIM1->DIER |= TIM_DIER_UIE;
+    timer_enable_irq(TIM1, TIM_DIER_UIE);
 
-    NVIC_ClearPendingIRQ(TIM1_UP_IRQn);
-    NVIC_EnableIRQ(TIM1_UP_IRQn);
+    nvic_clear_pending_irq(NVIC_TIM1_UP_IRQ);
+    nvic_enable_irq(NVIC_TIM1_UP_IRQ);
 
-    TIM1->CR1 |= TIM_CR1_CEN;
+    timer_enable_counter(TIM1);
 }
 
 void tim1_up_isr(void) {
-    if (TIM1->SR & TIM_SR_UIF) {
-        TIM1->SR &= ~TIM_SR_UIF;
+    if (timer_get_flag(TIM1, TIM_SR_UIF)) {
+        timer_clear_flag(TIM1, TIM_SR_UIF);
 
         digit = (digit + 1) % 10;
 
@@ -155,7 +156,9 @@ void tim1_up_isr(void) {
 }
 
 int main(void) {
-    SystemInit();
+    rcc_clock_setup_pll(
+        &rcc_hse_configs[RCC_CLOCK_HSE8_72MHZ]
+    );
 
     SPI1_Init();
 
@@ -166,6 +169,6 @@ int main(void) {
     TIM1_Init();
 
     while (1) {
-        __NOP();
+        __asm volatile ("nop");
     }
 }

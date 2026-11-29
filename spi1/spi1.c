@@ -1,38 +1,53 @@
 #include "spi1.h"
-#include "stm32f10x.h"
-
+#include <libopencm3/stm32/rcc.h>
+#include <libopencm3/stm32/gpio.h>
+#include <libopencm3/stm32/spi.h>
 
 void SPI1_Init(void) {
-    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_AFIOEN | RCC_APB2ENR_SPI1EN;
+    rcc_periph_clock_enable(RCC_GPIOA);
+    rcc_periph_clock_enable(RCC_AFIO);
+    rcc_periph_clock_enable(RCC_SPI1);
 
-    GPIOA->CRL = GPIOA->CRL &
-        ~(GPIO_CRL_CNF5 | GPIO_CRL_MODE5 |
-          GPIO_CRL_CNF7 | GPIO_CRL_MODE7) |
-        GPIO_CRL_CNF5_1 | GPIO_CRL_MODE5 |
-        GPIO_CRL_CNF7_1 | GPIO_CRL_MODE7;
+    gpio_set_mode(GPIOA,
+                  GPIO_MODE_OUTPUT_50_MHZ,
+                  GPIO_CNF_OUTPUT_ALTFN_PUSHPULL,
+                  GPIO5 | GPIO7);
 
-    GPIOA->CRL = GPIOA->CRL &
-        ~(GPIO_CRL_CNF1 | GPIO_CRL_MODE1 |
-          GPIO_CRL_CNF2 | GPIO_CRL_MODE2 |
-          GPIO_CRL_CNF4 | GPIO_CRL_MODE4) |
-        GPIO_CRL_MODE1_0 | GPIO_CRL_MODE2_0 | GPIO_CRL_MODE4_0;
+    gpio_set_mode(GPIOA,
+                  GPIO_MODE_OUTPUT_10_MHZ,
+                  GPIO_CNF_OUTPUT_PUSHPULL,
+                  GPIO1 | GPIO2 | GPIO4);
 
-    GPIOA->ODR |= GPIO_ODR_ODR2 | GPIO_ODR_ODR4;
+    gpio_set_mode(GPIOA,
+                  GPIO_MODE_INPUT,
+                  GPIO_CNF_INPUT_FLOAT,
+                  GPIO6);
 
-    SPI1->CR1 = SPI_CR1_CPOL | SPI_CR1_CPHA |
-                SPI_CR1_MSTR | SPI_CR1_BR |
-                SPI_CR1_SSM | SPI_CR1_SSI | SPI_CR1_SPE;
+    gpio_set(GPIOA, GPIO2 | GPIO4);
+
+    spi_init_master(
+        SPI1,
+        SPI_CR1_BAUDRATE_FPCLK_DIV_256,
+        SPI_CR1_CPOL_CLK_TO_1_WHEN_IDLE,
+        SPI_CR1_CPHA_CLK_TRANSITION_2,
+        SPI_CR1_DFF_8BIT,
+        SPI_CR1_MSBFIRST
+    );
+
+    spi_enable_software_slave_management(SPI1);
+    spi_set_nss_high(SPI1);
+
+    spi_enable(SPI1);
 }
 
 void SPI1_Write(uint8_t data) {
-    while (!(SPI1->SR & SPI_SR_TXE));
-    SPI1->DR = data;
+    spi_send(SPI1, data);
+    spi_read(SPI1);
+
+    while (SPI_SR(SPI1) & SPI_SR_BSY);
 }
 
 uint8_t SPI1_Read(void) {
-    SPI1->DR = 0;
-
-    while (!(SPI1->SR & SPI_SR_RXNE));
-
-    return SPI1->DR;
+    spi_send(SPI1, 0);
+    return (uint8_t)spi_read(SPI1);
 }
