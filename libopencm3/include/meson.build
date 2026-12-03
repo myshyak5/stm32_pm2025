@@ -1,6 +1,6 @@
 # This file is part of the libopencm3 project.
 #
-# Copyright (C) 2023-2024 1BitSquared <info@1bitsquared.com>
+# Copyright (C) 2023-2025 1BitSquared <info@1bitsquared.com>
 # Written by Rachel Mant <git@dragonmux.network>
 #
 # Redistribution and use in source and binary forms, with or without
@@ -36,8 +36,11 @@ target_paths = {
 	'stm32f3': 'stm32/f3',
 	'stm32f4': 'stm32/f4',
 	'stm32f7': 'stm32/f7',
+	'stm32g0': 'stm32/g0',
+	'stm32g4': 'stm32/g4',
 	'stm32h7': 'stm32/h7',
 	'stm32l4': 'stm32/l4',
+	'stm32u5': 'stm32/u5',
 	'lm4f': 'lm3s',
 }
 

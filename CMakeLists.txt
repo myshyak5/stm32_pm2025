@@ -52,7 +52,9 @@ add_definitions(-DSTM32F10X_MD)
 # We don't use SPL in out template
 # add_definitions(-DUSE_STDPERIPH_DRIVER)
 
-include_directories(spi1)
+include_directories(cmsis)
+include_directories(stm32)
+include_directories(uart)
 
 include(ExternalProject)
 ExternalProject_Add(opencm3_build SOURCE_DIR ${OPENCM3_PATH}
@@ -65,8 +67,10 @@ ExternalProject_Add(opencm3_build SOURCE_DIR ${OPENCM3_PATH}
    INSTALL_COMMAND "")
 
 set(SOURCE_FILES
+    stm32/startup/startup_stm32f10x_md.c
+    stm32/system_stm32f10x.c
     syscalls/syscalls.c
-    spi1/spi1.c
+    uart/uart.c
     main.c)
 
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/.gdbinit DESTINATION ${EXECUTABLE_OUTPUT_PATH})

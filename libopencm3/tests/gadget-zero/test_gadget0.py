@@ -15,32 +15,32 @@ import random
 import usb.core
 import usb.control
 import usb.util as uu
-import random
-import sys
+from typing import Generator
+from usb.core import Device
 
 import unittest
 
-VENDOR_ID=0xcafe
-PRODUCT_ID=0xcafe
+VENDOR_ID = 0xcafe
+PRODUCT_ID = 0xcafe
 
 # you only need to worry about these if you are trying to explicitly test
 # a single target.  Normally, the test will autofind the attached target
-DUT_SERIAL=None
-#DUT_SERIAL = "stm32f429i-disco"
-#DUT_SERIAL = "stm32f4disco"
-#DUT_SERIAL = "stm32f103-generic"
-#DUT_SERIAL = "stm32l1-generic"
-#DUT_SERIAL = "stm32f072disco"
-#DUT_SERIAL = "stm32l053disco"
+DUT_SERIAL = None
+# DUT_SERIAL = "stm32f429i-disco"
+# DUT_SERIAL = "stm32f4disco"
+# DUT_SERIAL = "stm32f103-generic"
+# DUT_SERIAL = "stm32l1-generic"
+# DUT_SERIAL = "stm32f072disco"
+# DUT_SERIAL = "stm32l053disco"
 
-GZ_REQ_SET_PATTERN=1
-GZ_REQ_PRODUCE=2
-GZ_REQ_SET_ALIGNED=3
-GZ_REQ_SET_UNALIGNED=4
-GZ_REQ_WRITE_LOOPBACK_BUFFER=10
-GZ_REQ_READ_LOOPBACK_BUFFER=11
-GZ_REQ_INTEL_WRITE=0x5b
-GZ_REQ_INTEL_READ=0x5c
+GZ_REQ_SET_PATTERN = 1
+GZ_REQ_PRODUCE = 2
+GZ_REQ_SET_ALIGNED = 3
+GZ_REQ_SET_UNALIGNED = 4
+GZ_REQ_WRITE_LOOPBACK_BUFFER = 10
+GZ_REQ_READ_LOOPBACK_BUFFER = 11
+GZ_REQ_INTEL_WRITE = 0x5b
+GZ_REQ_INTEL_READ = 0x5c
 
 DESC_TYPE_BOS = 0x0F
 DESC_TYPE_DEVICE_CAPABILITY = 0x10
@@ -73,8 +73,10 @@ class TestGadget0(unittest.TestCase):
     # TODO - parameterize this with serial numbers so we can find
     # gadget 0 code for different devices.  (or use different PIDs?)
     def setUp(self):
-        self.dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
-        self.assertIsNotNone(self.dev, "Couldn't find locm3 gadget0 device")
+        dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
+        self.assertIsNotNone(dev, "Couldn't find locm3 gadget0 device")
+        assert dev is not None and not isinstance(dev, Generator)
+        self.dev = dev
         self.longMessage = True
 
     def tearDown(self):
@@ -120,14 +122,18 @@ class TestGadget0(unittest.TestCase):
 
 class TestIntelCompliance(unittest.TestCase):
     """
-    Part of intel's usb 2.0 compliance is writing and reading back control transfers
+    Part of Intel's USB 2.0 compliance is writing and reading back control transfers
     """
+
     def setUp(self):
-        self.dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
-        self.assertIsNotNone(self.dev, "Couldn't find locm3 gadget0 device")
+        dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
+        self.assertIsNotNone(dev, "Couldn't find locm3 gadget0 device")
+        assert dev is not None and not isinstance(dev, Generator)
+        self.dev = dev
 
         self.cfg = uu.find_descriptor(self.dev, bConfigurationValue=2)
         self.assertIsNotNone(self.cfg, "Config 2 should exist")
+        assert self.cfg is not None and not isinstance(self.cfg, Generator)
         self.dev.set_configuration(self.cfg)
 
     def tearDown(self):
@@ -136,13 +142,13 @@ class TestIntelCompliance(unittest.TestCase):
     def inner_t(self, mylen):
         data = [random.randrange(255) for x in range(mylen)]
         written = self.dev.ctrl_transfer(uu.CTRL_OUT | uu.CTRL_RECIPIENT_INTERFACE | uu.CTRL_TYPE_VENDOR, GZ_REQ_INTEL_WRITE, 0, 0, data)
-        self.assertEqual(written, len(data), "Should have written all bytes plz")
+        self.assertEqual(written, len(data), "Should have written all bytes please")
         # now. in _theory_ I should be able to make a bulk transfer here and have it not "interfere"
         # fixme - try this out?
         read = self.dev.ctrl_transfer(uu.CTRL_IN | uu.CTRL_RECIPIENT_INTERFACE | uu.CTRL_TYPE_VENDOR, GZ_REQ_INTEL_READ, 0, 0, mylen)
         self.assertEqual(mylen, len(read))
         expected = array.array('B', [x for x in data])
-        self.assertEqual(expected, read, "should have read back what we wrote")
+        self.assertEqual(expected, read, "Should have read back what we wrote")
 
     def test_ctrl_loopbacks(self):
         self.inner_t(0)
@@ -160,11 +166,14 @@ class TestConfigSourceSink(unittest.TestCase):
     """
 
     def setUp(self):
-        self.dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
-        self.assertIsNotNone(self.dev, "Couldn't find locm3 gadget0 device")
+        dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
+        self.assertIsNotNone(dev, "Couldn't find locm3 gadget0 device")
+        assert dev is not None and not isinstance(dev, Generator)
+        self.dev = dev
 
         self.cfg = uu.find_descriptor(self.dev, bConfigurationValue=2)
         self.assertIsNotNone(self.cfg, "Config 2 should exist")
+        assert self.cfg is not None and not isinstance(self.cfg, Generator)
         self.dev.set_configuration(self.cfg)
         self.intf = self.cfg[(0, 0)]
         # heh, kinda gross...
@@ -258,11 +267,14 @@ class TestConfigLoopBack(unittest.TestCase):
     """
 
     def setUp(self):
-        self.dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
-        self.assertIsNotNone(self.dev, "Couldn't find locm3 gadget0 device")
+        dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
+        self.assertIsNotNone(dev, "Couldn't find locm3 gadget0 device")
+        assert dev is not None and not isinstance(dev, Generator)
+        self.dev = dev
 
         self.cfg = uu.find_descriptor(self.dev, bConfigurationValue=3)
         self.assertIsNotNone(self.cfg, "Config 3 should exist")
+        assert self.cfg is not None and not isinstance(self.cfg, Generator)
         self.dev.set_configuration(self.cfg)
         self.intf = self.cfg[(0, 0)]
         # heh, kinda gross...
@@ -274,11 +286,11 @@ class TestConfigLoopBack(unittest.TestCase):
 
     def _inner_basic(self, ep_out, ep_in, data):
         written = self.dev.write(ep_out, data)
-        self.assertEqual(written, len(data), "Should have written all bytes plz")
+        self.assertEqual(written, len(data), "Should have written all bytes")
         read = self.dev.read(ep_in, len(data))
         self.assertEqual(len(data), len(read))
         expected = array.array('B', [x for x in data])
-        self.assertEqual(expected, read, "should have read back what we wrote")
+        self.assertEqual(expected, read, "Should have read back what we wrote")
 
     def test_simple_loop(self):
         """Plain simple loopback, does it work at all"""
@@ -299,7 +311,7 @@ class TestConfigLoopBack(unittest.TestCase):
 
     def test_dual_loop_back_to_back(self):
         """
-        write to both, _before_ we read back...
+        Write to both, _before_ we read back...
         This can expose problems with buffer management
         """
         dlen = self.eps_out[0].wMaxPacketSize
@@ -317,10 +329,10 @@ class TestConfigLoopBack(unittest.TestCase):
         ]
 
         for w, r, dat in zip(written, read, data):
-            self.assertEqual(w, len(dat), "Should have written all bytes plz")
+            self.assertEqual(w, len(dat), "Should have written all bytes")
             self.assertEqual(len(dat), len(r), "Should have read back same size")
             expected = array.array('B', [x for x in dat])
-            self.assertEqual(expected, r, "should have read back what we wrote")
+            self.assertEqual(expected, r, "Should have read back what we wrote")
 
 
 @unittest.skip("Perf tests only on demand (comment this line!)")
@@ -330,11 +342,14 @@ class TestConfigSourceSinkPerformance(unittest.TestCase):
     """
 
     def setUp(self):
-        self.dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
-        self.assertIsNotNone(self.dev, "Couldn't find locm3 gadget0 device")
+        dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
+        self.assertIsNotNone(dev, "Couldn't find locm3 gadget0 device")
+        assert dev is not None and not isinstance(dev, Generator)
+        self.dev = dev
 
         self.cfg = uu.find_descriptor(self.dev, bConfigurationValue=2)
         self.assertIsNotNone(self.cfg, "Config 2 should exist")
+        assert self.cfg is not None and not isinstance(self.cfg, Generator)
         self.dev.set_configuration(self.cfg)
         self.intf = self.cfg[(0, 0)]
         # heh, kinda gross...
@@ -381,11 +396,14 @@ class TestControlTransfer_Reads(unittest.TestCase):
     """
 
     def setUp(self):
-        self.dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
-        self.assertIsNotNone(self.dev, "Couldn't find locm3 gadget0 device")
+        dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
+        self.assertIsNotNone(dev, "Couldn't find locm3 gadget0 device")
+        assert dev is not None and not isinstance(dev, Generator)
+        self.dev = dev
 
         self.cfg = uu.find_descriptor(self.dev, bConfigurationValue=2)
         self.assertIsNotNone(self.cfg, "Config 2 should exist")
+        assert self.cfg is not None and not isinstance(self.cfg, Generator)
         self.dev.set_configuration(self.cfg)
         self.req = uu.CTRL_IN | uu.CTRL_TYPE_VENDOR | uu.CTRL_RECIPIENT_INTERFACE
 
@@ -481,11 +499,14 @@ class TestUnaligned(unittest.TestCase):
     """
 
     def setUp(self):
-        self.dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
-        self.assertIsNotNone(self.dev, "Couldn't find locm3 gadget0 device")
+        dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
+        self.assertIsNotNone(dev, "Couldn't find locm3 gadget0 device")
+        assert dev is not None and not isinstance(dev, Generator)
+        self.dev = dev
 
         self.cfg = uu.find_descriptor(self.dev, bConfigurationValue=2)
         self.assertIsNotNone(self.cfg, "Config 2 should exist")
+        assert self.cfg is not None and not isinstance(self.cfg, Generator)
         self.dev.set_configuration(self.cfg);
         self.req = uu.CTRL_OUT | uu.CTRL_TYPE_VENDOR | uu.CTRL_RECIPIENT_INTERFACE
         self.intf = self.cfg[(0, 0)]
@@ -530,15 +551,17 @@ class TestBOSDescriptor(unittest.TestCase):
     Make sure the stack correctly handles a request for the BOS descriptor, and discards invalid BOS requests
     """
 
-    def setUp(self):
-        self.dev : usb.core.Device = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
-        self.assertIsNotNone(self.dev, "Couldn't find locm3 gadget0 device")
+    def setUp(self) -> None:
+        dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
+        self.assertIsNotNone(dev, "Couldn't find locm3 gadget0 device")
+        assert dev is not None and not isinstance(dev, Generator)
+        self.dev = dev
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         uu.dispose_resources(self.dev)
 
-    def test_partial_request(self):
-        bos : bytes = usb.control.get_descriptor(self.dev, 5, DESC_TYPE_BOS, 0).tobytes()
+    def test_partial_request(self) -> None:
+        bos: bytes = usb.control.get_descriptor(self.dev, 5, DESC_TYPE_BOS, 0).tobytes()
         self.assertEqual(len(bos), 5)
         # Check the BOS descriptor returned is valid
         self.assertEqual(bos[0], 5)
@@ -549,8 +572,8 @@ class TestBOSDescriptor(unittest.TestCase):
         self.assertNotEqual(bos_total_length, 0)
         self.assertEqual(bos_total_length, 33)
 
-    def test_complete_request(self):
-        bos : bytes = usb.control.get_descriptor(self.dev, 33, DESC_TYPE_BOS, 0).tobytes()
+    def test_complete_request(self) -> None:
+        bos: bytes = usb.control.get_descriptor(self.dev, 33, DESC_TYPE_BOS, 0).tobytes()
         self.assertEqual(len(bos), 33)
         # Check the BOS descriptor returned is valid
         self.assertEqual(bos[0], 5)
@@ -569,15 +592,17 @@ class TestBOSDescriptor(unittest.TestCase):
 
         # The PCD is followed by a Microsoft OS Descriptor Set Info descriptor
         descriptor_set_info = platform_capability[20:]
-        windows_version = (descriptor_set_info[0] | (descriptor_set_info[1] << 8) |
-            (descriptor_set_info[2] << 16) | (descriptor_set_info[3] << 24))
+        windows_version = (
+            descriptor_set_info[0] | (descriptor_set_info[1] << 8) |
+            (descriptor_set_info[2] << 16) | (descriptor_set_info[3] << 24)
+        )
         self.assertEqual(windows_version, MICROSOFT_WINDOWS_VERSION_WINBLUE)
         total_length = descriptor_set_info[4] | (descriptor_set_info[5] << 8)
         self.assertNotEqual(total_length, 0)
         self.assertEqual(descriptor_set_info[6], 1)
         self.assertEqual(descriptor_set_info[7], 0)
 
-    def test_invalid_request(self):
+    def test_invalid_request(self) -> None:
         try:
             usb.control.get_descriptor(self.dev, 5, DESC_TYPE_BOS, 1)
             self.fail("get_descriptor() for an invalid BOS request suceeded")
@@ -594,8 +619,10 @@ class TestMicrosoftOSDescriptors(unittest.TestCase):
     """
 
     def setUp(self):
-        self.dev : usb.core.Device = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
-        self.assertIsNotNone(self.dev, "Couldn't find locm3 gadget0 device")
+        dev = usb.core.find(idVendor=VENDOR_ID, idProduct=PRODUCT_ID, custom_match=find_by_serial(DUT_SERIAL))
+        self.assertIsNotNone(dev, "Couldn't find locm3 gadget0 device")
+        assert dev is not None and not isinstance(dev, Generator)
+        self.dev = dev
 
     def tearDown(self):
         uu.dispose_resources(self.dev)
@@ -687,7 +714,7 @@ def run_ci_test(dut):
 
 def run_user_test(dut):
     print("Running (user) tests for DUT: ", dut)
-    unittest.main(exit=False, argv=[__file__])
+    unittest.main(exit=False, argv=[__file__], verbosity=2)
 
 def get_parser():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.ArgumentDefaultsHelpFormatter)

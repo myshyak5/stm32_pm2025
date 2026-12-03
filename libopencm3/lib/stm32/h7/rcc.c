@@ -182,6 +182,18 @@ static void rcc_clock_setup_domain3(const struct rcc_pll_config *config)
 		rcc_prediv_3bit_log_div(rcc_clock_tree.hclk, config->ppre4);
 }
 
+static void rcc_clock_setup_cfgr(uint8_t sysclock_src, uint8_t sysclock_sws)
+{
+	uint32_t cfgr_sws = ((RCC_CFGR >> RCC_CFGR_SWS_SHIFT) & RCC_CFGR_SWS_MASK);
+	if (cfgr_sws != sysclock_sws) {
+		/* Switch to the requested system clock and monitor for the switch-over to complete. */
+		RCC_CFGR = (RCC_CFGR & ~(RCC_CFGR_SW_MASK << RCC_CFGR_SW_SHIFT)) | (sysclock_src << RCC_CFGR_SW_SHIFT);
+		while (cfgr_sws != sysclock_sws) {
+			cfgr_sws = ((RCC_CFGR >> RCC_CFGR_SWS_SHIFT) & RCC_CFGR_SWS_MASK);
+		}
+	}
+}
+
 void rcc_clock_setup_pll(const struct rcc_pll_config *config)
 {
 	/* First, set system clock to utilize HSI, then disable all but HSI. */
@@ -223,11 +235,19 @@ void rcc_clock_setup_pll(const struct rcc_pll_config *config)
 
 	/* TODO: Configure custom kernel mappings. */
 
-	/* Domains dividers are all configured, now we can switchover to PLL. */
-	RCC_CFGR |= RCC_CFGR_SW_PLL1;
-	uint32_t cfgr_sws = ((RCC_CFGR >> RCC_CFGR_SWS_SHIFT) & RCC_CFGR_SWS_MASK);
-	while (cfgr_sws != RCC_CFGR_SWS_PLL1) {
-		cfgr_sws = ((RCC_CFGR >> RCC_CFGR_SWS_SHIFT) & RCC_CFGR_SWS_MASK);
+	switch (config->sysclock_source) {
+	case RCC_PLL:
+		rcc_clock_setup_cfgr(RCC_CFGR_SW_PLL1, RCC_CFGR_SWS_PLL1);
+		break;
+	case RCC_HSE:
+		rcc_clock_setup_cfgr(RCC_CFGR_SW_HSE, RCC_CFGR_SWS_HSE);
+		break;
+	case RCC_HSI:
+		rcc_clock_setup_cfgr(RCC_CFGR_SW_HSI, RCC_CFGR_SWS_HSI);
+		break;
+	default:
+		cm3_assert_not_reached();
+		return;
 	}
 }
 

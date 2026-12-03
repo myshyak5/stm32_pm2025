@@ -4,6 +4,6 @@
 
 method=source_dir
 command=
-source_dir=C:/Users/smorz/Desktop/LABS_PM/practice_4/libopencm3
+source_dir=C:/Users/smorz/Desktop/LABS_PM/practice_6/libopencm3
 work_dir=
 
